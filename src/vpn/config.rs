@@ -440,7 +440,8 @@ fn url_decode(s: &str) -> String {
 pub const SOCKS_PORT: u16 = 10808;
 pub const HTTP_PORT: u16 = 10809;
 // benchmark range: 172.16/12 collides with docker bridges
-const TUN_ADDRESS: &str = "198.18.0.1/30";
+// v6 too, else dual-stack apps (Firefox) leave over IPv6 outside the tun
+const TUN_ADDRESS: [&str; 2] = ["198.18.0.1/30", "fdfe:dcba:9876::1/126"];
 
 pub fn xray_config(link: &Link, socks_port: u16, http_port: u16) -> Value {
     let mut user = json!({
@@ -593,9 +594,11 @@ pub fn singbox_config(scope: Scope) -> Value {
                 { "tag": "remote", "type": "https", "server": "1.1.1.1", "detour": "xray" },
             ],
             "final": "remote",
+            // the server has no IPv6
+            "strategy": "ipv4_only",
         },
         "inbounds": [{
-            "type": "tun", "address": [TUN_ADDRESS], "auto_route": true,
+            "type": "tun", "address": TUN_ADDRESS, "auto_route": true,
             // the default stack hands TCP to the kernel, where a host firewall like ufw drops it
             "stack": if cfg!(target_os = "linux") { "gvisor" } else { "mixed" },
         }],
